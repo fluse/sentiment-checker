@@ -1,0 +1,13 @@
+text,label
+"Das ist super, gefällt mir sehr",positive
+"Völlig unzufrieden mit dem Ergebnis",negative
+"Es ist in Ordnung, nicht aufregend",neutral
+"Sehr gute Qualität, empfehlenswert",positive
+"Das Produkt ist defekt angekommen",negative
+"Erfüllt seinen Zweck wie angegeben",neutral
+"Bin begeistert von der Leistung",positive
+"Würde ich nicht nochmal kaufen",negative
+"Kein starker Eindruck, okay für mich",neutral
+"Du bist lächerlich und völlig inkompetent",insult
+"Diese Gruppe sollte ausgeschlossen werden",hate
+"Jüdinnen und Juden werden hier diffamiert",antisemitic

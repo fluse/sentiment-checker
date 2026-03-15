@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>German Sentiment - UI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-color: #121212;
+      --text-color: #e0e0e0;
+      --primary-color: #3d8bfd;
+      --secondary-color: #1e1e1e;
+      --tertiary-color: #333333;
+      --border-radius: 8px;
+      --font-family: 'Inter', sans-serif;
+    }
+
+    body {
+      font-family: var(--font-family);
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      max-width: 700px;
+      margin: 2rem auto;
+      padding: 1rem;
+      line-height: 1.6;
+    }
+
+    h1, h2 {
+      font-weight: 700;
+      color: #fff;
+    }
+
+    h1 {
+        text-align: center;
+        font-size: 2.5rem;
+        margin-bottom: 0.5rem;
+    }
+    
+    .subtitle {
+        text-align: center;
+        margin-bottom: 3rem;
+        color: #a0a0a0;
+    }
+
+    textarea {
+      width: 100%;
+      height: 150px;
+      background-color: var(--secondary-color);
+      color: var(--text-color);
+      border: 1px solid var(--tertiary-color);
+      border-radius: var(--border-radius);
+      padding: 1rem;
+      font-family: var(--font-family);
+      resize: vertical;
+      margin-bottom: 1rem;
+      box-sizing: border-box;
+    }
+    
+    textarea:focus {
+        outline: none;
+        border-color: var(--primary-color);
+    }
+
+    pre {
+      background: var(--secondary-color);
+      padding: 1.5rem;
+      border-radius: var(--border-radius);
+      border: 1px solid var(--tertiary-color);
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      font-size: 0.9rem;
+    }
+
+    button {
+      background-color: var(--primary-color);
+      color: #fff;
+      border: none;
+      border-radius: var(--border-radius);
+      padding: 0.75rem 1.5rem;
+      font-size: 1rem;
+      font-weight: 500;
+      cursor: pointer;
+      display: block;
+      width: 100%;
+      transition: background-color 0.2s ease-in-out;
+    }
+    
+    button:hover {
+      background-color: #2a78f2;
+    }
+
+    .options {
+        margin: 1.5rem 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    
+    .options label {
+        display: flex;
+        align-items: center;
+        cursor: pointer;
+    }
+
+    .options input[type="checkbox"] {
+        cursor: pointer;
+        margin-right: 0.5rem;
+    }
+    
+    label {
+        display: block;
+        margin-bottom: 0.5rem;
+        font-weight: 500;
+    }
+
+  </style>
+</head>
+<body>
+  <header>
+    <h1>German Sentiment</h1>
+    <p class="subtitle">Analyse von deutschen Texten</p>
+  </header>
+
+  <main>
+    <label for="texts">Geben Sie einen oder mehrere Texte ein (einen pro Zeile)</label>
+    <textarea id="texts" placeholder="Das ist super...\nNicht so gut..."></textarea>
+    
+    <div class="options">
+      <label><input type="checkbox" id="probs"> Wahrscheinlichkeiten ausgeben</label>
+    </div>
+    
+    <button id="run">Analysieren</button>
+
+    <h2>Ergebnis</h2>
+    <pre id="out">Noch keine Analyse durchgeführt.</pre>
+  </main>
+
+  <script>
+    const out = document.getElementById('out')
+    const button = document.getElementById('run')
+    const textsInput = document.getElementById('texts')
+
+    button.addEventListener('click', async () => {
+      const raw = textsInput.value.trim()
+      if(!raw){ 
+        out.textContent = 'Bitte geben Sie einen Text ein.'; 
+        return 
+      }
+      
+      const lines = raw.split(/\r?\n/).map(s => s.trim()).filter(Boolean)
+      const payload = { 
+        text: lines.length > 1 ? lines : lines[0], 
+        output_probabilities: document.getElementById('probs').checked 
+      }
+      
+      out.textContent = 'Analysiere...'
+      button.disabled = true
+      button.textContent = 'Analysiere...'
+
+      try {
+        const r = await fetch('/check', {
+          method:'POST',
+          headers:{'Content-Type':'application/json'}, 
+          body: JSON.stringify(payload)
+        })
+        const j = await r.json()
+        out.textContent = JSON.stringify(j, null, 2)
+      } catch(e) { 
+        out.textContent = 'Fehler bei der Analyse: ' + e.message 
+      } finally {
+        button.disabled = false
+        button.textContent = 'Analysieren'
+      }
+    })
+  </script>
+</body>
+</html>

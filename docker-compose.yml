@@ -1,0 +1,36 @@
+services:
+  app:
+    build:
+      context: ./checker
+      dockerfile: Dockerfile
+    container_name: sentiment-checker
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+    environment:
+      - PYTHONUNBUFFERED=1
+      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_DRIVER_CAPABILITIES=compute,utility
+      - MODEL_PATH=/app/model/finetuned
+    depends_on:
+      - trainer
+    volumes:
+      - ./train/outputs:/app/model
+      - ./train/labels.txt:/app/model/finetuned/labels.txt:ro
+  trainer:
+    build:
+      context: ./train
+      dockerfile: Dockerfile
+    container_name: sentiment-trainer
+    ports:
+      - "9000:9000"
+    volumes:
+      - ./train/data/train.csv:/data/train.csv
+      - ./train/data/valid.csv:/data/valid.csv
+      - ./train/data/labels.txt:/data/labels.txt
+      - ./train/outputs:/outputs
+      - ./train/static:/app/static
+    environment:
+      - HF_TOKEN=${HF_TOKEN}
+    command: sh -c "rm -f /outputs/train.log && uvicorn ui:APP --host 0.0.0.0 --port 9000"
+    # Note: to use GPU with the trainer, run via `docker run --gpus all` or use your preferred orchestration.

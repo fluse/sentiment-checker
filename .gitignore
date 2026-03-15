@@ -1,0 +1,53 @@
+# Byte-compiled / cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Logs
+*.log
+
+# Environment
+.env
+.env.*
+
+# Virtual environments
+venv/
+.venv/
+env/
+ENV/
+
+# Editor directories
+.vscode/
+.idea/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Python tooling
+.pytest_cache/
+.mypy_cache/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Build / packaging
+build/
+dist/
+*.egg-info/
+
+# Docker
+docker-compose.override.yml
+
+# Project-specific generated data and model outputs
+/train/outputs/
+/train/outputs/**
+train/outputs/*.log
+
+# Model folders (local copies)
+/checker/model/
+/checker/model/**
+
+# If you keep host-mounted static during development, don't ignore it here
+# (we intentionally do NOT ignore train/static so edits can be committed if desired)
+

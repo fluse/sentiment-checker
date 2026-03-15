@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="utf-8" />
+    <title>Sentiment Model Trainer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        #status-indicator.running {
+            background-color: #22c55e; /* green-500 */
+        }
+        #status-indicator.stopped {
+            background-color: #ef4444; /* red-500 */
+        }
+        #toast {
+            transition: opacity 0.5s, transform 0.5s;
+        }
+        .tab-btn { @apply text-white font-bold py-2 px-4 rounded-lg; }
+        .tab-btn.active { @apply bg-blue-600; }
+        .tab-btn:not(.active) { @apply bg-gray-700 hover:bg-gray-600; }
+    </style>
+     <link rel="preconnect" href="https://rsms.me/">
+    <link rel="stylesheet" href="https://rsms.me/inter/inter.css">
+</head>
+<body class="bg-gray-900 text-gray-200">
+
+    <div id="toast" class="fixed top-5 right-5 bg-blue-500 text-white py-2 px-4 rounded-lg shadow-lg opacity-0 transform translate-y-[-20px]"></div>
+
+    <div class="container mx-auto p-4 lg:p-8">
+        <header class="mb-8">
+            <h1 class="text-3xl font-bold text-white">Metaflow - Sentiment Model Trainer</h1>
+            <p class="text-gray-400">Edit, manage, and train your sentiment analysis model.</p>
+        </header>
+
+        <!-- Actions & Status -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+            <!-- Actions -->
+            <div class="bg-gray-800 p-6 rounded-lg shadow-lg">
+                <h2 class="text-xl font-semibold mb-4 text-white">Controls</h2>
+                <div class="flex flex-wrap gap-3 items-center">
+                    <button id="start" class="bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-lg flex items-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd" /></svg>
+                        Start Training
+                    </button>
+                    <button id="stop" class="bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-lg flex items-center gap-2">
+                         <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8 7a1 1 0 00-1 1v4a1 1 0 001 1h4a1 1 0 001-1V8a1 1 0 00-1-1H8z" clip-rule="evenodd" /></svg>
+                        Stop Training
+                    </button>
+                    <button id="clear-log" class="bg-yellow-600 hover:bg-yellow-700 text-white font-bold py-2 px-4 rounded-lg flex items-center gap-2">
+                        Clear Log
+                    </button>
+                    <div class="flex items-center gap-2">
+                        <label for="epochs" class="text-sm font-medium">Epochs:</label>
+                        <input id="epochs" value="3" class="bg-gray-700 text-white w-20 p-2 rounded-md border border-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                </div>
+                <div class="mt-6">
+                    <h3 class="text-lg font-semibold mb-2">Upload Data</h3>
+                    <div class="flex items-center gap-2">
+                        <input id="file" type="file" class="block w-full text-sm text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-gray-700 file:text-gray-200 hover:file:bg-gray-600">
+                        <button id="upload" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg">Upload</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Status -->
+            <div class="bg-gray-800 p-6 rounded-lg shadow-lg">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-xl font-semibold text-white">Status</h2>
+                    <div class="flex items-center gap-2">
+                        <div id="status-indicator" class="w-4 h-4 rounded-full stopped"></div>
+                        <span id="status-text" class="font-medium">Stopped</span>
+                    </div>
+                </div>
+                <div id="status" class="bg-gray-900 p-4 rounded-md text-sm text-gray-300 font-mono whitespace-pre-wrap h-40 overflow-y-auto"></div>
+            </div>
+        </div>
+
+        <!-- Table -->
+        <div>
+            <div class="flex justify-between items-center mb-4">
+                <div id="tabs" class="flex gap-2">
+                    <button class="tab-btn active" data-file="train.csv">Training Data (train.csv)</button>
+                    <button class="tab-btn" data-file="valid.csv">Validation Data (valid.csv)</button>
+                </div>
+                 <div class="flex gap-2">
+                     <button id="reload" class="bg-gray-700 hover:bg-gray-600 text-white font-bold py-2 px-4 rounded-lg">Reload</button>
+                     <button id="add-row" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg">Add Row</button>
+                     <button id="save" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-4 rounded-lg">Save CSV</button>
+                 </div>
+            </div>
+            <div id="table-wrap" class="overflow-x-auto bg-gray-800 rounded-lg shadow-lg p-1"></div>
+        </div>
+    </div>
+
+    <script>
+      let LABELS = [];
+      let CURRENT_FILE = 'train.csv';
+      const statusIndicator = document.getElementById('status-indicator');
+      const statusText = document.getElementById('status-text');
+      const toastEl = document.getElementById('toast');
+
+      function showToast(message, isError = false) {
+        toastEl.textContent = message;
+        toastEl.className = `fixed top-5 right-5 text-white py-2 px-4 rounded-lg shadow-lg opacity-0 transform translate-y-[-20px] ${isError ? 'bg-red-500' : 'bg-blue-500'}`;
+        toastEl.classList.remove('opacity-0', 'translate-y-[-20px]');
+        toastEl.classList.add('opacity-100', 'translate-y-0');
+
+        setTimeout(() => {
+            toastEl.classList.remove('opacity-100', 'translate-y-0');
+            toastEl.classList.add('opacity-0', 'translate-y-[-20px]');
+        }, 3000);
+      }
+
+      async function fetchData() {
+        const r = await fetch(`/data?file_name=${CURRENT_FILE}`);
+        return r.json();
+      }
+
+      async function fetchLabels() {
+        try {
+          const r = await fetch('/labels');
+          const j = await r.json();
+          LABELS = j.labels || [];
+        } catch(e) { LABELS = ['positive','negative','neutral'] }
+      }
+
+      function renderTable(header, rows) {
+        const wrap = document.getElementById('table-wrap');
+        wrap.innerHTML = '';
+        if (header.length === 0) { 
+            wrap.innerHTML = '<p class="text-center text-gray-400 p-8">No data found. Upload a CSV or add a new row.</p>'; 
+            return;
+        }
+        const table = document.createElement('table');
+        table.className = "min-w-full divide-y divide-gray-700";
+        
+        const thead = document.createElement('thead');
+        thead.className = "bg-gray-700";
+        const trh = document.createElement('tr');
+        header.forEach(h => {
+            const th = document.createElement('th');
+            th.textContent = h;
+            th.className = "px-6 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider";
+            trh.appendChild(th);
+        });
+        const thDel = document.createElement('th');
+        thDel.className = "px-6 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider";
+        thDel.textContent = 'Action';
+        trh.appendChild(thDel);
+        thead.appendChild(trh);
+        table.appendChild(thead);
+        
+        const tbody = document.createElement('tbody');
+        tbody.className = "bg-gray-800 divide-y divide-gray-700";
+        rows.forEach(row => {
+          const tr = document.createElement('tr');
+          tr.className = "hover:bg-gray-700";
+          header.forEach(h => {
+            const td = document.createElement('td');
+            td.className = "px-6 py-4 whitespace-nowrap";
+            const key = h.toLowerCase();
+            if (key === 'label' && LABELS.length) {
+              const sel = document.createElement('select');
+              sel.className = "bg-gray-600 text-white p-2 rounded-md border border-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500";
+              LABELS.forEach(l => { 
+                  const opt = document.createElement('option');
+                  opt.value = l;
+                  opt.textContent = l;
+                  sel.appendChild(opt)
+              });
+              sel.value = row[h] || (LABELS.length ? LABELS[0] : '');
+              td.appendChild(sel);
+            } else {
+              td.contentEditable = true;
+              td.textContent = row[h] || '';
+              td.className += " focus:bg-gray-600 focus:outline-none rounded-md";
+            }
+            tr.appendChild(td);
+          });
+          const tdDel = document.createElement('td');
+          tdDel.className = "px-6 py-4 whitespace-nowrap";
+          const btn = document.createElement('button');
+          btn.textContent = 'Delete';
+          btn.className = "bg-red-700 hover:bg-red-800 text-white text-xs font-bold py-1 px-2 rounded";
+          btn.onclick = () => { tr.remove() };
+          tdDel.appendChild(btn);
+          tr.appendChild(tdDel);
+          tbody.appendChild(tr);
+        });
+        table.appendChild(tbody);
+        wrap.appendChild(table);
+        table._header = header;
+      }
+
+      function renderTabs() {
+        const tabs = document.querySelectorAll('#tabs .tab-btn');
+        tabs.forEach(t => {
+            if (t.dataset.file === CURRENT_FILE) {
+                t.classList.add('active');
+            } else {
+                t.classList.remove('active');
+            }
+        });
+      }
+
+      async function loadAndRender() {
+        renderTabs();
+        await fetchLabels();
+        const data = await fetchData();
+        renderTable(data.header, data.rows);
+        updateStatus();
+      }
+
+      function collectTable() {
+        const table = document.querySelector('#table-wrap table');
+        if (!table) return { header:[], rows:[] };
+        const header = table._header;
+        const rows = [];
+        const trs = table.querySelectorAll('tbody tr');
+        trs.forEach(tr => {
+          const obj = {};
+          const tds = tr.querySelectorAll('td');
+          for (let i = 0; i < header.length; i++) {
+            const td = tds[i];
+            if (!td) { obj[header[i]] = ''; continue }
+            const sel = td.querySelector('select');
+            obj[header[i]] = sel ? sel.value : (td.textContent || '');
+          }
+          rows.push(obj);
+        });
+        return { header, rows };
+      }
+
+      document.getElementById('tabs').onclick = (e) => {
+        if (e.target.classList.contains('tab-btn')) {
+            CURRENT_FILE = e.target.dataset.file;
+            loadAndRender();
+        }
+      };
+
+      document.getElementById('reload').onclick = loadAndRender;
+      
+      document.getElementById('add-row').onclick = () => {
+        const table = document.querySelector('#table-wrap table');
+        const header = table ? table._header : ['text', 'label'];
+        if (!table) { // If no table exists, create one
+            renderTable(header, []);
+            // need to re-query for the new table
+            document.getElementById('add-row').click();
+            return;
+        }
+
+        const tbody = table.querySelector('tbody');
+        const tr = document.createElement('tr');
+        tr.className = "hover:bg-gray-700";
+        header.forEach(h => {
+          const td = document.createElement('td');
+          td.className = "px-6 py-4 whitespace-nowrap";
+          if (h.toLowerCase() === 'label' && LABELS.length) {
+            const sel = document.createElement('select');
+            sel.className = "bg-gray-600 text-white p-2 rounded-md border border-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500";
+            LABELS.forEach(l => { const opt = document.createElement('option'); opt.value = l; opt.textContent = l; sel.appendChild(opt) });
+            td.appendChild(sel);
+          } else {
+            td.contentEditable = true;
+            td.className += " focus:bg-gray-600 focus:outline-none rounded-md";
+          }
+          tr.appendChild(td);
+        });
+        const tdDel = document.createElement('td'); 
+        tdDel.className="px-6 py-4 whitespace-nowrap";
+        const btn = document.createElement('button'); 
+        btn.textContent = 'Delete'; 
+        btn.className = "bg-red-700 hover:bg-red-800 text-white text-xs font-bold py-1 px-2 rounded";
+        btn.onclick = () => tr.remove(); 
+        tdDel.appendChild(btn); 
+        tr.appendChild(tdDel);
+        tbody.prepend(tr);
+      };
+
+      document.getElementById('save').onclick = async () => {
+        const payload = collectTable();
+        const r = await fetch(`/save?file_name=${CURRENT_FILE}`, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)});
+        const j = await r.json();
+        if (r.ok) {
+            showToast('CSV saved successfully!');
+        } else {
+            showToast(`Error: ${j.error || 'Failed to save'}`, true);
+        }
+      };
+
+      document.getElementById('start').onclick = async () => {
+        const epochs = document.getElementById('epochs').value || '3';
+        const form = new FormData(); 
+        form.append('epochs', epochs);
+        const r = await fetch('/train', {method:'POST', body: form});
+        const j = await r.json();
+        if (r.ok) {
+            showToast(`Training started (PID: ${j.pid})`);
+        } else {
+            showToast(`Error: ${j.status || 'Failed to start'}`, true);
+        }
+        updateStatus();
+      };
+
+      document.getElementById('stop').onclick = async () => {
+        const r = await fetch('/stop', {method:'POST'});
+        const j = await r.json();
+        if (r.ok) {
+            showToast('Stop request sent.');
+        } else {
+             showToast('Failed to send stop request.', true);
+        }
+        updateStatus();
+      };
+
+      document.getElementById('clear-log').onclick = async () => {
+        const r = await fetch('/clear-log', {method:'POST'});
+        const j = await r.json();
+        if (r.ok) {
+            showToast('Log cleared.');
+        } else {
+            showToast('Failed to clear log.', true);
+        }
+        updateStatus();
+      };
+
+      document.getElementById('upload').onclick = async () => {
+        const f = document.getElementById('file').files[0];
+        if (!f) return showToast('Please choose a file to upload.', true);
+        const fd = new FormData(); 
+        fd.append('file', f); 
+        fd.append('target', CURRENT_FILE);
+        const r = await fetch('/upload', {method:'POST', body: fd});
+        const j = await r.json();
+        if (r.ok) {
+            showToast('File uploaded successfully. Reloading data.');
+            loadAndRender();
+        } else {
+            showToast('File upload failed.', true);
+        }
+      };
+
+      async function updateStatus() {
+        const startBtn = document.getElementById('start');
+        const stopBtn = document.getElementById('stop');
+        const uploadBtn = document.getElementById('upload');
+        const saveBtn = document.getElementById('save');
+        const addRowBtn = document.getElementById('add-row');
+        const clearLogBtn = document.getElementById('clear-log');
+        const epochsInput = document.getElementById('epochs');
+
+        try {
+          const r = await fetch('/status');
+          const j = await r.json();
+          document.getElementById('status').innerText = j.log_tail || 'No logs yet.';
+
+          const isRunning = j.running;
+          
+          if (isRunning) {
+              statusIndicator.className = 'w-4 h-4 rounded-full running';
+              statusText.textContent = `Running (PID: ${j.pid})`;
+              
+              startBtn.disabled = true;
+              uploadBtn.disabled = true;
+              saveBtn.disabled = true;
+              addRowBtn.disabled = true;
+              clearLogBtn.disabled = true;
+              epochsInput.disabled = true;
+              startBtn.classList.add('opacity-50', 'cursor-not-allowed');
+              uploadBtn.classList.add('opacity-50', 'cursor-not-allowed');
+              saveBtn.classList.add('opacity-50', 'cursor-not-allowed');
+              addRowBtn.classList.add('opacity-50', 'cursor-not-allowed');
+              clearLogBtn.classList.add('opacity-50', 'cursor-not-allowed');
+
+              stopBtn.disabled = false;
+              stopBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+
+          } else {
+              statusIndicator.className = 'w-4 h-4 rounded-full stopped';
+              statusText.textContent = 'Stopped';
+
+              startBtn.disabled = false;
+              uploadBtn.disabled = false;
+              saveBtn.disabled = false;
+              addRowBtn.disabled = false;
+              clearLogBtn.disabled = false;
+              epochsInput.disabled = false;
+              startBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+              uploadBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+              saveBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+              addRowBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+              clearLogBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+              
+              stopBtn.disabled = true;
+              stopBtn.classList.add('opacity-50', 'cursor-not-allowed');
+          }
+        } catch(e) { 
+            statusText.textContent = 'Unavailable';
+            statusIndicator.className = 'w-4 h-4 rounded-full bg-gray-500';
+            document.getElementById('status').textContent = 'Status endpoint is not reachable.';
+        }
+      }
+
+      // Initial load
+      loadAndRender();
+      setInterval(updateStatus, 3000);
+    </script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+positive
+neutral
+negative
+insult
+hate
+defensive
+antisemitic
+critically
+harassing
+political

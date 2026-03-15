@@ -1,0 +1,8 @@
+transformers
+datasets
+evaluate
+accelerate
+scikit-learn
+fastapi
+uvicorn[standard]
+python-multipart
